@@ -115,6 +115,8 @@ function push(req) {
   }
   for (const u of updates) sh.getRange(u.at + 2, 1, 1, HEAD.length).setValues([u.row]);
   if (appends.length) sh.getRange(sh.getLastRow() + 1, 1, appends.length, HEAD.length).setValues(appends);
+  // 先確定資料真的寫進試算表，再更新版本號。順序反過來的話，另一台裝置剛好在這時下載，會跳過還沒寫進去的紀錄
+  SpreadsheetApp.flush();
   props().setProperty('REV', String(rev));
   return { ok: true, done, conflicts, rev };
 }

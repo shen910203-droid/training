@@ -28,6 +28,6 @@ with sync_playwright() as p:
     pg.evaluate("UI.sheets=[];drawSheets();A.tab('train')"); pg.locator('[data-a="startSession"]').first.click(); pg.wait_for_timeout(200)
     eid = pg.evaluate('UI.openEx'); pg.fill('#rw-' + eid, '30'); pg.fill('#rr-' + eid, '10'); pg.locator(f'[data-a="saveRow"][data-v="{eid}"]').click(); pg.wait_for_timeout(300)
     if pg.evaluate("S.sets.length") != 1: fails.append('offline logging')
-    pg.screenshot(path='cloud/offline_session.png')
+    pg.screenshot(path=os.path.join(out('offline'), 'offline_session.png'))
     b.close()
 web.terminate(); print('FAILS', fails)

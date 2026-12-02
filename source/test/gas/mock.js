@@ -17,6 +17,7 @@ function mkSheet(name) {
 const ctx = {
   console,
   SpreadsheetApp: {
+    flush: () => { },
     getActiveSpreadsheet: () => ({ getSheetByName: n => STATE.sheets[n] || null, insertSheet: n => (STATE.sheets[n] = mkSheet(n)) }),
     getUi: () => ({ createMenu: () => ({ addItem() { return this; }, addToUi() { } }) })
   },

@@ -290,7 +290,8 @@ function vToday() {
   const c = S.settings.cycle; const ph = phaseOf(c.round);
   const live = S.sessions.find(s => !s.end);
   const doneToday = S.sessions.filter(s => s.end && s.date === today);
-  const isRest = ORDER[c.idx] === 'rest' && c.restOn === today && !doneToday.length;
+  // 循環停在休息日就顯示休息（restOn 可能是明天：例如今天練完腿又刪掉那次紀錄），不能落到下面變成「開始休息日」
+  const isRest = ORDER[c.idx] === 'rest' && !doneToday.length;
   const tot = dayTotals(S, today);
   const lw = latestWeight(S);
   let h = '<div class="top"><div><div class="sub">' + mdLabel(today) + '</div><h1>Training</h1></div><div class="row" style="gap:8px"><button id="syncBadge" class="sbtn" data-a="cloud" aria-label="雲端同步">' + syncBadgeHtml() + '</button><button class="icon-btn" data-a="settings" aria-label="設定">' + ic('gear') + '</button></div></div><div class="stack">';
@@ -367,7 +368,9 @@ function coachTips(today) {
   if (pain.length) tips.push(N('warn', '標記會痛的動作：' + pain.map(k => esc(EXMAP[k].name)).join('、') + '。課表已自動避開，持續痛超過 1–2 週請找物理治療師。'));
   const ph = phaseOf(S.settings.cycle.round);
   if (ph.n === 4) tips.push(N('brass', '這輪是減量週：組數減半、重量打 9 折，讓身體恢復，下一輪會更強。'));
-  if (!S.settings.lastBackup || diffDays(S.settings.lastBackup.slice(0, 10), today) >= 7) tips.push(N('', (S.settings.lastBackup ? '上次備份是 ' + diffDays(S.settings.lastBackup.slice(0, 10), today) + ' 天前。' : '還沒備份過。') + '資料只存在這支手機，建議每週備份一次。', '<div style="margin-top:8px"><button class="btn sm" data-a="backup">去備份</button></div>'));
+  // 有連雲端、而且 7 天內同步成功過，資料已經在雲端，不用再提醒手動備份
+  const cloudOk = SYNC.cfg && SYNC.status !== 'error' && SYNC.meta && SYNC.meta.last && diffDays(SYNC.meta.last.slice(0, 10), today) < 7;
+  if (!cloudOk && (!S.settings.lastBackup || diffDays(S.settings.lastBackup.slice(0, 10), today) >= 7)) tips.push(N('', (S.settings.lastBackup ? '上次備份是 ' + diffDays(S.settings.lastBackup.slice(0, 10), today) + ' 天前。' : '還沒備份過。') + '資料只存在這支手機，建議每週備份一次。', '<div style="margin-top:8px"><button class="btn sm" data-a="backup">去備份</button></div>'));
   return tips.slice(0, 4);
 }
 
@@ -423,7 +426,7 @@ function rowPrefill(s, e, n, sets) {
   const sg = hist.length ? suggestion(S, e, phaseOf(s.round), s.id) : null;
   const tr = sg && sg.target ? sg.target : null;
   if (prev && !prev.warm) return { w: prev.w, reps: tr || prev.reps };
-  if (sg && sg.top) return { w: sg.top.w, reps: tr || sg.top.reps };
+  if (sg && sg.top) return { w: sg.dw != null ? sg.dw : sg.top.w, reps: tr || sg.top.reps };
   if (prev) return { w: prev.w, reps: prev.reps };
   return { w: '', reps: e.load === 'time' ? 30 : 10 };
 }
@@ -615,7 +618,8 @@ function vProgress() {
       '<div class="small muted" style="margin-top:8px">有軟尺再量就好，每 2–4 週一次。手臂、胸圍增加而腰圍穩定，代表長的是肌肉。</div>' +
       (ms.length ? '<div class="list" style="margin-top:6px">' + ms.map(m => '<div class="li"><div class="grow"><div class="t">' + mdLabel(m.date) + '</div><div class="small muted">' + [['waist', '腰'], ['arm', '手臂'], ['chest', '胸'], ['thigh', '大腿']].filter(([k]) => m[k]).map(([k, l]) => l + ' ' + m[k] + 'cm').join('・') + '</div></div><button class="icon-btn" data-a="delMeasure" data-v="' + m.id + '" aria-label="刪除">' + ic('trash') + '</button></div>').join('') + '</div>' : '') + '</div>';
   } else if (UI.progSeg === 'lifts') {
-    const ids = [...new Set(S.sets.filter(x => !x.warm).map(x => x.ex))].filter(id => EXMAP[id]);
+    // 只列出找得到場次的動作（同步中途或資料不完整時，孤兒組數不能讓整頁壞掉）
+    const ids = [...new Set(S.sets.filter(x => !x.warm).map(x => x.ex))].filter(id => EXMAP[id] && exHistory(S, id).length);
     if (!ids.length) h += '<div class="card"><div class="empty">完成訓練後，每個動作的進步曲線會出現在這裡</div></div>';
     else h += '<div class="stack" style="gap:8px">' + ids.map(id => {
       const e = EXMAP[id]; const hs = exHistory(S, id);
@@ -628,7 +632,7 @@ function vProgress() {
       '<div class="row wrap" style="margin-top:8px;gap:8px">' + ['正面二頭', '背面二頭'].map(p => '<label class="btn sm ghost" style="position:relative">' + ic('camera') + p + '<input type="file" accept="image/*" class="hidden-file" data-in="photo" data-pose="' + p + '"></label>').join('') + '</div></div>';
     const by = {}; for (const p of S.photos) (by[p.date] = by[p.date] || []).push(p);
     const ds = Object.keys(by).sort().reverse();
-    h += ds.length ? ds.map(d => '<div class="card"><h2>' + mdLabel(d) + '</h2><div class="photo-grid">' + by[d].map(p => '<button data-a="viewPhoto" data-v="' + p.id + '" aria-label="' + p.pose + '"><img data-imgkey="' + p.key + '" alt="' + p.pose + '"></button>').join('') + '</div></div>').join('') + (ds.length >= 2 ? '<button class="btn block" data-a="comparePhotos">比較兩個日期</button>' : '') : '<div class="card"><div class="empty">還沒有照片。照片只存在這支手機，不會上傳。</div></div>';
+    h += ds.length ? ds.map(d => '<div class="card"><h2>' + mdLabel(d) + '</h2><div class="photo-grid">' + by[d].map(p => '<button data-a="viewPhoto" data-v="' + p.id + '" aria-label="' + p.pose + '"><img data-imgkey="' + p.key + '" alt="' + p.pose + '"></button>').join('') + '</div></div>').join('') + (ds.length >= 2 ? '<button class="btn block" data-a="comparePhotos">比較兩個日期</button>' : '') : '<div class="card"><div class="empty">還沒有照片。' + (SYNC.cfg ? '連了雲端同步，照片會備份到你 Google 雲端硬碟的「Training 照片」資料夾。' : '照片只存在這支手機。') + '</div></div>';
   }
   return h + '</div>';
 }
@@ -666,7 +670,7 @@ function sheetExDetail(id) {
     const vids = u.videos || [];
     b += '<div class="card"><h2>我的教學影片</h2>' + (vids.length ? '<div class="list">' + vids.map((v, i) => '<div class="li"><a class="btn sm" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + ic('play') + '播放</a><div class="grow small" style="word-break:break-all">' + (v.note ? '<b>' + esc(v.note) + '</b><br>' : '') + '<span class="dim">' + esc(v.url.replace(/^https?:\/\//, '').slice(0, 48)) + '</span></div><button class="icon-btn" data-a="delVideo" data-v="' + id + ':' + i + '" aria-label="刪除影片">' + ic('trash') + '</button></div>').join('') + '</div>' : '<div class="small muted">在抖音、TikTok、YouTube 或 IG 按「分享 → 複製連結」，貼到這裡。</div>') +
       '<div class="stack" style="gap:8px;margin-top:10px"><input class="inp" id="vurl" placeholder="貼上影片連結" inputmode="url"><input class="inp" id="vnote" placeholder="備註（選填），例如：看 0:45 握法"><button class="btn sm" data-a="addVideo" data-v="' + id + '">' + ic('link') + '加入影片</button></div></div>';
-    b += '<div class="card"><h2>我拍的照片</h2><div class="small muted" style="margin-bottom:8px">拍你健身房這台機器，照片只存在這支手機。</div><div class="row wrap"><label class="btn sm" style="position:relative">' + ic('camera') + (u.photo ? '換一張' : '加入照片') + '<input type="file" accept="image/*" class="hidden-file" data-in="exPhoto" data-ex="' + id + '"></label>' + (u.photo ? '<button class="btn sm danger" data-a="delExPhoto" data-v="' + id + '">移除照片</button>' : '') + '</div></div>';
+    b += '<div class="card"><h2>我拍的照片</h2><div class="small muted" style="margin-bottom:8px">拍你健身房這台機器' + (SYNC.cfg ? '，會跟著雲端同步備份。' : '，照片只存在這支手機。') + '</div><div class="row wrap"><label class="btn sm" style="position:relative">' + ic('camera') + (u.photo ? '換一張' : '加入照片') + '<input type="file" accept="image/*" class="hidden-file" data-in="exPhoto" data-ex="' + id + '"></label>' + (u.photo ? '<button class="btn sm danger" data-a="delExPhoto" data-v="' + id + '">移除照片</button>' : '') + '</div></div>';
     if (hist.length) {
       const showChart = hist.length >= 2;
       const ptsTop = hist.slice().reverse().map((h, i) => ({ x: i, y: topSet(e, h.work).tw, d: h.date }));
@@ -910,7 +914,7 @@ function sheetBackup() {
 }
 function sheetAbout() {
   return {
-    title: '關於與圖片來源', body: '<div class="stack small"><div class="card"><h2>Training 1.0</h2><div class="muted">個人自用的訓練與飲食紀錄。熱量與營養數字為估算值，不是醫療建議。</div></div>' +
+    title: '關於與圖片來源', body: '<div class="stack small"><div class="card"><h2>Training 1.1</h2><div class="muted">個人自用的訓練與飲食紀錄。熱量與營養數字為估算值，不是醫療建議。</div></div>' +
       '<div class="card"><h2>圖片與資料來源</h2><ol class="cues"><li>動作插畫：Everkinetic（everkinetic.com，Greg Priday），CC BY-SA 4.0 授權，已縮小並轉為灰階</li><li>坐姿蹬腿、坐姿提踵插畫：Exercise data by RepDB（<a href="https://repdb.co" target="_blank" rel="noopener">repdb.co</a>），免費授權、需標示來源</li><li>部分動作照片：free-exercise-db（yuhonas），Unlicense</li><li>肌肉圖：react-native-body-highlighter（ELABBASSI Hicham），MIT 授權，已改色</li><li>食物熱量為常見份量的約略值</li></ol></div></div>'
   };
 }
@@ -1262,7 +1266,7 @@ function sheetSummary(sid) {
   };
 }
 A.sessionDetail = v => openSheet('summary2', sheetSummary(v));
-A.delSession = async v => { if (!(await confirmBox('刪除這次訓練的所有紀錄？（循環進度不會倒退，需要的話到設定 → 循環進度校正）', '刪除', true))) return; S.sets = S.sets.filter(x => x.sid !== v); S.sessions = S.sessions.filter(x => x.id !== v); save(); UI.sheets = UI.sheets.filter(x => !x.id.startsWith('summary')); drawSheets(); render(); };
+A.delSession = async v => { if (!(await confirmBox('刪除這次訓練的所有紀錄？（循環進度不會倒退，需要的話到設定 → 循環進度校正）', '刪除', true))) return; const exs = new Set(S.sets.filter(x => x.sid === v).map(x => x.ex)); S.sets = S.sets.filter(x => x.sid !== v); for (const ex of exs) recomputePRs(S, ex); S.sessions = S.sessions.filter(x => x.id !== v); save(); UI.sheets = UI.sheets.filter(x => !x.id.startsWith('summary')); drawSheets(); render(); };
 A.addCardio = () => openSheet('cardio', () => ({ title: '記錄有氧', body: '<div class="stack"><label class="f">種類<select class="inp" id="c-type">' + ['跑步機快走', '跑步機慢跑', '飛輪', '划船機', '橢圓機', '戶外走路', '其他'].map(x => '<option>' + x + '</option>').join('') + '</select></label><div class="grid3"><label class="f">分鐘<input class="inp" id="c-min" inputmode="numeric"></label><label class="f">速度<input class="inp" id="c-sp" inputmode="decimal" placeholder="km/h"></label><label class="f">坡度<input class="inp" id="c-in" inputmode="decimal" placeholder="%"></label></div><div class="small muted">有氧消耗不會加回可吃的熱量，體重趨勢會自動反映。</div></div>', foot: '<button class="btn pri" data-a="saveCardio">儲存</button>' }));
 A.saveCardio = () => { const m = parseInt($('#c-min').value, 10); if (!m) { toast('請輸入分鐘'); return; } S.cardio.push({ id: uid(), date: todayStr(), type: $('#c-type').value, min: m, speed: $('#c-sp').value, incline: $('#c-in').value }); save(); closeSheet('cardio'); render(); };
 A.delCardio = async v => { if (!(await confirmBox('刪除這筆有氧紀錄？', '刪除', true))) return; S.cardio = S.cardio.filter(x => x.id !== v); save(); render(); };
@@ -1687,7 +1691,7 @@ async function boot() {
   const st = await Store.get('state');
   S = migrate(st);
   buildExMap(S);
-  if ((S.settings.prVer || 0) < 2) { recomputePRs(S); S.settings.prVer = 2; save(); }
+  if ((S.settings.prVer || 0) < 3) { recomputePRs(S); S.settings.prVer = 3; save(); } // v3：自體重多做幾下改算次數進步
   if (!S.profile) { UI.ob = obDefaults(); openSheet('ob', sheetOnboard, { full: true, noClose: true }); }
   render();
   if (SYNC.cfg) { SYNC.pending = syncDiff().length; drawSyncBadge(); setTimeout(() => syncNow(), 1500); }

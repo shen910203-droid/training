@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pg.evaluate("()=>{ S.sets.find(x=>x.id===__ids[0]).pr='估計 1RM 新高'; S.settings.prVer=0; saveNow(); }"); pg.wait_for_timeout(300)
     pg.reload(wait_until='domcontentloaded'); pg.wait_for_timeout(800)
     ok(pg.evaluate("!S.sets.find(x=>x.id===__ids?.[0])?.pr") if pg.evaluate("typeof __ids!=='undefined'") else pg.evaluate("!S.sets.some(x=>x.pr==='估計 1RM 新高')"), lab + ' legacy PR cleared on boot')
-    ok(pg.evaluate("S.settings.prVer") == 2, lab + ' prVer')
+    ok(pg.evaluate("S.settings.prVer") == 3, lab + ' prVer')
     # --- 建議文字用到留幾下 ---
     sg = pg.evaluate("suggestion(S, EXMAP.chest_press, phaseOf(8), null).text")
     ok('（' in sg, lab + ' suggestion shows rir ' + sg)

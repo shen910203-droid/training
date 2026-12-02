@@ -272,7 +272,17 @@ function suggestion(S, e, ph, sid) {
       text = '上次 ' + lab + ' → 今天同重量，目標 ' + Math.min(Math.max(top.reps + add, lo), hi) + ' 下' + (rn != null && rn >= 3 ? '（上次還很有餘力）' : '');
     }
   }
-  if (ph.n === 4) text = '減量週：重量約 ' + fmtNum(r05(top.tw * 0.9)) + '，組數減半，做輕鬆就好';
+  // 減量週：一般動作重量 ×0.9；輔助動作是「多一點輔助」；計時動作沒有重量。dw = 預填用的輸入重量
+  let dw = null;
+  if (ph.n === 4) {
+    if (e.load === 'time') text = '減量週：秒數照上次（約 ' + top.reps + ' 秒）就好，組數減半';
+    else if (e.load === 'bw' && !(top.tw > 0)) { dw = 0; text = '減量週：不加負重，每組多留幾下，組數減半，做輕鬆就好'; }
+    else {
+      const T = top.tw * (e.load === 'assist' ? 1.1 : 0.9);
+      dw = e.load === 'barbell' ? r05(Math.max(0, (T - (S.settings.barKg || 20)) / 2)) : r05(T);
+      text = e.load === 'assist' ? '減量週：輔助加多一點，約 ' + fmtNum(r05(T)) + '，組數減半，做輕鬆就好' : '減量週：重量約 ' + fmtNum(r05(T)) + '，組數減半，做輕鬆就好';
+    }
+  }
   // 停滯
   let stall = false;
   if (hist.length >= 4 && e.load !== 'time' && e.load !== 'assist') {
@@ -280,7 +290,7 @@ function suggestion(S, e, ph, sid) {
     const recent = Math.max(v(hist[0]), v(hist[1]), v(hist[2]));
     if (recent <= v(hist[3])) stall = true;
   }
-  return { type, text, when, last, top, stall, target };
+  return { type, text, when, last, top, stall, target, dw };
 }
 function calNext(w, rir) {
   const f = CAL_FACTOR[rir]; if (!f || !w) return null;
@@ -294,19 +304,6 @@ function calText(w, rir) {
   if (rir === '0-1') return '接近極限，下一組同重量或減一點';
   return '';
 }
-/* 預填 */
-function prefill(S, e, sid, n) {
-  const cur = S.sets.filter(x => x.sid === sid && x.ex === e.id).sort((a, b) => a.n - b.n);
-  const gym = activeGym(S);
-  const hist = exHistory(S, e.id, { excludeSid: sid, gymId: gym ? gym.id : null });
-  if (hist.length) {
-    const lastSets = hist[0].sets;
-    const m = lastSets.find(x => x.n === n) || lastSets[lastSets.length - 1];
-    if (m) return { w: m.w, add: m.add || 0, reps: m.reps, warm: m.warm };
-  }
-  if (cur.length) { const p = cur[cur.length - 1]; return { w: p.w, add: p.add || 0, reps: p.reps, warm: false }; }
-  return { w: '', add: 0, reps: e.load === 'time' ? 30 : 10, warm: false };
-}
 /* PR 判定：同樣或更多次數下，重量比以前都重 */
 function prFlags(S, e, st) {
   const out = { pr: null, rp: null };
@@ -315,7 +312,8 @@ function prFlags(S, e, st) {
   const prev = S.sets.filter(x => x.ex === e.id && x.id !== st.id && !x.warm && (x.t || 0) < t0);
   if (!prev.some(x => x.sid !== st.sid)) return out; // 第一次做這個動作不算紀錄
   if (e.load === 'time') { if (st.reps > Math.max(...prev.map(x => x.reps))) out.pr = '最久紀錄 ' + st.reps + ' 秒'; return out; }
-  if (e.load === 'bw' && st.tw === 0) { const bz = prev.filter(x => x.tw === 0); if (bz.length && st.reps > Math.max(...bz.map(x => x.reps))) out.pr = '次數紀錄 ' + st.reps + ' 下'; return out; }
+  // 自體重沒加負重：重量不會變，多做幾下算「次數進步」，不算 PR
+  if (e.load === 'bw' && st.tw === 0) { const bz = prev.filter(x => x.tw === 0); if (bz.length && st.reps > Math.max(...bz.map(x => x.reps))) out.rp = '自體重次數新高（' + st.reps + ' 下）'; return out; }
   if (e.load === 'assist') {
     const mn = Math.min(...prev.map(x => x.tw));
     if (st.tw < mn) out.pr = '輔助最少 ' + fmtNum(st.tw) + 'kg（之前 ' + fmtNum(mn) + '）';
@@ -328,7 +326,6 @@ function prFlags(S, e, st) {
   if (heavier.length && st.reps > Math.max(...heavier.map(x => x.reps))) out.rp = fmtNum(st.tw) + 'kg 次數新高（' + st.reps + ' 下）';
   return out;
 }
-function checkPR(S, e, st) { return prFlags(S, e, st).pr; }
 // 依時間重算所有（或某動作）的紀錄標記
 function recomputePRs(S, exId) {
   const L = S.sets.filter(x => !exId || x.ex === exId).slice().sort((a, b) => (a.t || 0) - (b.t || 0));
@@ -540,4 +537,4 @@ function aiSummary(S) {
   L.push('我的問題：');
   return L.join('\n');
 }
-if (typeof module !== 'undefined') module.exports = { prFlags, recomputePRs, rirLabel, rirOf, fmtSetR, dayStatus, foodHistory, foodTips, targetOn, dayLocked, rxFor, baseRx, addRir, ymd, addDays, diffDays, phaseOf, calcTargets, linreg, adaptive, blankState, totalWeight, e1rm, suggestion, checkPR, syncCycle, advanceCycle, skipRest, dayPlan, buildExMap, weekReview, muscleWeek, dayTotals, calNext, prefill, waterGoal, setVolume, exHistory, topSet, aiSummary };
+if (typeof module !== 'undefined') module.exports = { prFlags, recomputePRs, rirLabel, rirOf, fmtSetR, dayStatus, foodHistory, foodTips, targetOn, dayLocked, rxFor, baseRx, addRir, ymd, addDays, diffDays, phaseOf, calcTargets, linreg, adaptive, blankState, totalWeight, e1rm, suggestion, syncCycle, advanceCycle, skipRest, dayPlan, buildExMap, weekReview, muscleWeek, dayTotals, calNext, waterGoal, setVolume, exHistory, topSet, aiSummary };
