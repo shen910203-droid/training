@@ -1,11 +1,11 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _paths import SITE, OUTROOT, CODE_GS, GAS_MOCK, PY, out
 import sys, os, json, subprocess, time
 from playwright.sync_api import sync_playwright
-ROOT = '/home/claude/lgb/pages'
-OUT = '/home/claude/lgb/test/shots'
+ROOT = SITE
+OUT = out('shots')
 os.makedirs(OUT, exist_ok=True)
 # 複製圖片到 pages
-subprocess.run(['rm', '-rf', ROOT + '/img']); subprocess.run(['cp', '-r', '/home/claude/lgb/dist/img', ROOT + '/img'])
-srv = subprocess.Popen(['python3', '-m', 'http.server', '8765', '-d', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen([PY, '-m', 'http.server', '8765', '-d', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
 errors = []
 problems = []

@@ -1,7 +1,8 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _paths import SITE, OUTROOT, CODE_GS, GAS_MOCK, PY, out
 import subprocess, time, json, os
 from playwright.sync_api import sync_playwright
-ROOT='/home/claude/lgb/pages'; OUT='/home/claude/lgb/test/sim'; os.makedirs(OUT,exist_ok=True)
-srv=subprocess.Popen(['python3','-m','http.server','8768','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+ROOT=SITE; OUT=out('sim'); os.makedirs(OUT,exist_ok=True)
+srv=subprocess.Popen([PY,'-m','http.server','8768','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
 fails=[]; errs=[]; notes=[]
 def ok(c,m):
     if not c: fails.append(m)

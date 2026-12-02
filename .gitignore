@@ -1,0 +1,7 @@
+__pycache__/
+source/dist/
+source/test/_out/
+*.pyc
+.DS_Store
+CLAUDE.md
+CLAUDE.local.md

@@ -1,9 +1,9 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _paths import SITE, OUTROOT, CODE_GS, GAS_MOCK, PY, out
 import subprocess, time, json, os, urllib.request
 from playwright.sync_api import sync_playwright
-T = '/home/claude/lgb/test'
-OUT = T + '/cloud'; os.makedirs(OUT, exist_ok=True)
-gas = subprocess.Popen(['node', T + '/gas/mock.js', '/home/claude/lgb/server/Code.gs', '8790'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-web = subprocess.Popen(['python3', '-m', 'http.server', '8770', '-d', '/home/claude/lgb/pages'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+T = os.path.dirname(os.path.abspath(__file__)); OUT = out('cloud')
+gas = subprocess.Popen(['node', GAS_MOCK, CODE_GS, '8790'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+web = subprocess.Popen([PY, '-m', 'http.server', '8770', '-d', SITE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1.2)
 CLOUD = 'http://localhost:8790/exec'
 fails, errs, log = [], [], []

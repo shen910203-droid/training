@@ -1,6 +1,7 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _paths import SITE, OUTROOT, CODE_GS, GAS_MOCK, PY, out
 import subprocess, time
 from playwright.sync_api import sync_playwright
-web = subprocess.Popen(['python3', '-m', 'http.server', '8782', '-d', '/home/claude/lgb/pages'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+web = subprocess.Popen([PY, '-m', 'http.server', '8782', '-d', SITE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 fails, errs, log = [], [], []
 def ok(c, m): (log if c else fails).append(m)
 def T(mo, dd, hh): return time.mktime((2026, mo, dd, hh, 30, 0, 0, 0, -1))

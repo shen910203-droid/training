@@ -1,7 +1,8 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _paths import SITE, OUTROOT, CODE_GS, GAS_MOCK, PY, out
 import subprocess, time, os
 from playwright.sync_api import sync_playwright
-OUT = '/home/claude/lgb/test/prshots'; os.makedirs(OUT, exist_ok=True)
-web = subprocess.Popen(['python3', '-m', 'http.server', '8779', '-d', '/home/claude/lgb/pages'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+OUT = out('prshots'); os.makedirs(OUT, exist_ok=True)
+web = subprocess.Popen([PY, '-m', 'http.server', '8779', '-d', SITE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 fails, errs, log = [], [], []
 def ok(c, m): (log if c else fails).append(m)
 CHECK = """() => { const W=document.documentElement.clientWidth, out=[]; if (document.scrollingElement.scrollWidth>W+1) out.push('hscroll');
